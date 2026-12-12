@@ -1,0 +1,33 @@
+name: CUDA first start
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      IMAGE: ghcr.io/moeary/nedo-api:cuda
+    steps:
+      - name: Verify anonymous image access
+        run: |
+          set -eu
+          df -h /
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" -f '{{index .RepoDigests 0}}' >> "$GITHUB_STEP_SUMMARY"
+      - name: Install once and restart offline without a GPU
+        run: |
+          set -eu
+          tag=$(docker image inspect "$IMAGE" -f '{{index .RepoDigests 0}}')
+          volume="check-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker volume create "$volume"
+          trap 'docker volume rm "$volume"' EXIT
+          args=(--rm  -v "$volume:/opt/nedo/.pixi")
+          docker run "${args[@]}" "$tag" --help
+          docker run "${args[@]}" --network none "$tag" --help
+          docker run "${args[@]}" --network none --entrypoint python "$tag" -c \
+            "import torch, warp, nedo_api.service; assert torch.version.cuda; print(torch.__version__, torch.version.cuda)"
