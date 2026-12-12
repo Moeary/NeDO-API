@@ -24,7 +24,9 @@ jobs:
       - name: Install test dependencies without a GPU
         run: python -m pip install fastapi==0.168.0 uvicorn==0.56.0 numpy==2.5.5
       - name: Run tests
-        run: python -m unittest discover -v -s tests
+        run: |
+          python -m unittest discover -v -s tests
+          python -m unittest -v experiments.ascendc_gelu.test_launch
       - name: Verify pinned source, checkpoint and patch
         run: python -m nedo_api.prepare --backend ascend
       - name: Check shell scripts, Compose and the offline web client
@@ -35,7 +37,7 @@ jobs:
           WEIGHTS_DIR: ./weights
           CANN_ROOT: /usr/local/Ascend/cann-9.2.1
         run: |
-          for script in scripts/*.sh; do bash -n "$script"; done
+          for script in scripts/*.sh experiments/ascendc_gelu/*.sh; do bash -n "$script"; done
           docker compose --profile cuda --profile ascend config --quiet
           for backend in cuda ascend; do
             image=$(COMPOSE_FILE=compose.yaml:compose.verified.yaml docker compose --profile "$backend" config --images)
@@ -43,6 +45,15 @@ jobs:
             test "$image" = "$expected"
             [[ "$image" =~ @sha256:[0-9a-f]{64}$ ]]
           done
+          export COMPOSE_FILE=compose.yaml:compose.verified.yaml:experiments/ascendc_gelu/compose.yaml
+          docker compose --profile ascend config --format json | jq -e '
+            .services.ascend |
+              .entrypoint == ["/bin/bash", "/opt/nedo/ascendc_gelu/start.sh"] and
+              .ports[0].host_ip == "127.0.0.1" and
+              .secrets[0].source == "api_token" and
+              .cap_drop == ["ALL"] and
+              any(.volumes[]; .target == "/opt/nedo/ascendc_gelu" and .read_only == true)'
+          test "$(docker compose --profile cuda config --images)" = "$(jq -r '.images[] | select(.backend == "cuda") | .ref' docs/images.json)"
           node - <<'NODE'
           const page = require('fs').readFileSync('web/index.html', 'utf8')
           const blocks = Array.from(page.matchAll(/<script>([\s\S]*?)<\/script>/gi))

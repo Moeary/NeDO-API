@@ -32,3 +32,8 @@ installed environment. These include PyTorch, NVIDIA Warp, Triton on CUDA and
 torch-npu on Ascend. The Ascend service image expects compatible CANN and driver
 libraries supplied locally by the operator. Neither CANN nor the host driver is
 bundled with this project.
+
+The optional activation in `experiments/ascendc_gelu` contains project source
+for an AscendC vector kernel and a PyTorch custom operator. Building it requires
+the user's CANN compiler, headers and libraries and a matching torch-npu C++ ABI.
+The checkout contains no precompiled extension or vendor header copies.

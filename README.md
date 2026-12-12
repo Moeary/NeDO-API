@@ -43,6 +43,8 @@ Ascend 使用静态图重放、预计算邻接、每方向一次打包传输和 
 
 如需锁定复测版本，在仓库根目录的 Bash 中先执行 `export COMPOSE_FILE=compose.yaml:compose.verified.yaml`，让 [Compose 覆盖文件](compose.verified.yaml)按摘要选择镜像。其余步骤不变。恢复标签方式用 `unset COMPOSE_FILE`。
 
+如果使用 `Ascend910_9362`、完整的 CANN 9.2.1 工具包与下方固定版本镜像，可选用 [AscendC 融合 GELU](experiments/ascendc_gelu/README.md)。它把一次激活的 5 个设备内核合为 1 个。在已开启图回放的基础上，两组长样例的 HTTP 中位用时又缩短了约 3.8%。这个实验在容器启动时本地编译，默认关闭。
+
 ## Docker Compose
 
 镜像标签为 `ghcr.io/moeary/nedo-api:cuda` 和 `ghcr.io/moeary/nedo-api:ascend`。从仓库根运行以下示例。也可在匹配架构上按下方命令本地构建。Compose 默认只向宿主机回环地址发布 `19118`。容器内部监听 `0.0.0.0`，必须提供令牌。以下 Bash 示例从终端静默读入预先生成的随机令牌，通过 Compose secret 挂载。请勿把它写进仓库或命令行。

@@ -1,0 +1,13 @@
+# Overlay for the pinned ARM64 image. Compile locally on explicit opt-in.
+services:
+  ascend:
+    entrypoint: ["/bin/bash", "/opt/nedo/ascendc_gelu/start.sh"]
+    healthcheck:
+      start_period: 10m
+    volumes:
+      - type: bind
+        source: ./experiments/ascendc_gelu
+        target: /opt/nedo/ascendc_gelu
+        read_only: true
+        bind:
+          create_host_path: false

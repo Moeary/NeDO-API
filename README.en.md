@@ -43,6 +43,8 @@ The [image manifest](docs/images.json) links the builds and digests. Both images
 
 To pin these builds, run `export COMPOSE_FILE=compose.yaml:compose.verified.yaml` in Bash at the repository root. The [Compose override](compose.verified.yaml) selects images by digest. Keep the other steps unchanged. Use `unset COMPOSE_FILE` to return to tags.
 
+An optional [AscendC GELU extension](experiments/ascendc_gelu/README.en.md) is available for `Ascend910_9362`, a complete CANN 9.2.1 toolkit and the pinned image. It replaces five device kernels per activation with one. Across two long cases, the median HTTP time dropped by a further 3.8% relative to the default graph path. The experiment builds locally at container startup and is disabled by default.
+
 ## Docker Compose
 
 Image tags are `ghcr.io/moeary/nedo-api:cuda` and `ghcr.io/moeary/nedo-api:ascend`. Run the examples from the repository root. You can also build locally on the corresponding architecture. Compose publishes port `19118` on host loopback only. The process inside the container binds `0.0.0.0` and requires a token. These Bash commands read a previously generated random token without echoing it and make it available to Compose as a secret. Keep the token out of command arguments and source control.
