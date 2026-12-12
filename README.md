@@ -35,9 +35,17 @@ CUDA 需要兼容 PyTorch、Warp 和图执行的 NVIDIA 驱动。安装锁定环
 
 Ascend 使用静态图重放、预计算邻接、每方向一次打包传输和 CPU Warp 启动缓存。模型以 FP32 运行，关闭矩阵乘的 HF32，保留基于 erf 的 GELU。设 `NEDO_NPU_GRAPH=0` 可回到逐次执行路径。物理仍消耗 CPU，复杂碰撞和稠密子帧会延长运行时间。
 
+## 已验证的镜像与性能
+
+在 Ascend 910C 上用 Docker Compose 部署公开镜像，固定 625 个顶点、48 帧。打开静态图回放后，2,800 次网络调用由 **8.359 秒降至 4.441 秒**，5,600 次由 **15.590 秒降至 7.600 秒**。计时从本机提交到完整 NPZ 下载，每组预热 1 次后取 3 次中位数。两组结果与原 Ascend FP32 参考坐标逐值相同。跨设备精度、输入和复测脚本见 [Hugging Face](https://huggingface.co/Moear/NeDO-Ascend)。
+
+[镜像清单](docs/images.json)列出构建记录与摘要。两个平台均已匿名拉取。CUDA 镜像在无 GPU 的 CI 环境通过首次安装和离线重启测试，NVIDIA 实卡推理使用 Pixi 源码环境验证。两张不同的昇腾卡分别运行本服务和 [Kimodo-API](https://github.com/Moeary/Kimodo-API)，已通过 [Blender 动作驱动布料测试](https://github.com/Moeary/Blender-Kimodo-NeDO/blob/main/docs/validation.md)。
+
+如需锁定复测版本，在仓库根目录的 Bash 中先执行 `export COMPOSE_FILE=compose.yaml:compose.verified.yaml`，让 [Compose 覆盖文件](compose.verified.yaml)按摘要选择镜像。其余步骤不变。恢复标签方式用 `unset COMPOSE_FILE`。
+
 ## Docker Compose
 
-镜像标签为 `ghcr.io/moeary/nedo-api:cuda` 和 `ghcr.io/moeary/nedo-api:ascend`。从仓库根运行以下示例。若镜像尚不可拉取，先在匹配架构上按下方命令本地构建。Compose 默认只向宿主机回环地址发布 `19118`。容器内部监听 `0.0.0.0`，必须提供令牌。以下 Bash 示例从终端静默读入预先生成的随机令牌，通过 Compose secret 挂载。请勿把它写进仓库或命令行。
+镜像标签为 `ghcr.io/moeary/nedo-api:cuda` 和 `ghcr.io/moeary/nedo-api:ascend`。从仓库根运行以下示例。也可在匹配架构上按下方命令本地构建。Compose 默认只向宿主机回环地址发布 `19118`。容器内部监听 `0.0.0.0`，必须提供令牌。以下 Bash 示例从终端静默读入预先生成的随机令牌，通过 Compose secret 挂载。请勿把它写进仓库或命令行。
 
 ```sh
 read -rs -p 'API token: ' API_TOKEN

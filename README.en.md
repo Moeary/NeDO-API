@@ -35,9 +35,17 @@ CUDA needs an NVIDIA driver compatible with PyTorch, Warp and graph execution. C
 
 Ascend uses static graph replay, precomputed neighborhoods, packed transfers in each direction and cached CPU Warp launches. It keeps FP32, disables HF32 matrix multiplication and retains erf-based GELU. Set `NEDO_NPU_GRAPH=0` for eager inference. CPU contacts and dense subframe sampling can still account for substantial runtime.
 
+## Verified images and performance
+
+We tested the public image with Docker Compose on an Ascend 910C using 625 vertices and 48 frames. With graph replay enabled, 2,800 network calls went from **8.359 s to 4.441 s** and 5,600 calls went from **15.590 s to 7.600 s**. Each time is the median of three loopback requests after one warm-up, from submission through NPZ download. Both results exactly matched their Ascend FP32 reference coordinates. See [Hugging Face](https://huggingface.co/Moear/NeDO-Ascend) for the cross-device comparison, fixtures and reproduction script.
+
+The [image manifest](docs/images.json) links the builds and digests. Both images support anonymous pulls. A CPU runner tested the CUDA image's initial install and offline restart. NVIDIA hardware inference used the Pixi source environment. The [Blender integration test](https://github.com/Moeary/Blender-Kimodo-NeDO/blob/main/docs/validation.md) ran NeDO and [Kimodo-API](https://github.com/Moeary/Kimodo-API) on separate Ascend cards.
+
+To pin these builds, run `export COMPOSE_FILE=compose.yaml:compose.verified.yaml` in Bash at the repository root. The [Compose override](compose.verified.yaml) selects images by digest. Keep the other steps unchanged. Use `unset COMPOSE_FILE` to return to tags.
+
 ## Docker Compose
 
-Image tags are `ghcr.io/moeary/nedo-api:cuda` and `ghcr.io/moeary/nedo-api:ascend`. Run the examples from the repository root. If the images are unavailable, build locally on the corresponding architecture as described below. Compose publishes port `19118` on host loopback only. The process inside the container binds `0.0.0.0` and requires a token. These Bash commands read a previously generated random token without echoing it and make it available to Compose as a secret. Keep the token out of command arguments and source control.
+Image tags are `ghcr.io/moeary/nedo-api:cuda` and `ghcr.io/moeary/nedo-api:ascend`. Run the examples from the repository root. You can also build locally on the corresponding architecture. Compose publishes port `19118` on host loopback only. The process inside the container binds `0.0.0.0` and requires a token. These Bash commands read a previously generated random token without echoing it and make it available to Compose as a secret. Keep the token out of command arguments and source control.
 
 ```sh
 read -rs -p 'API token: ' API_TOKEN

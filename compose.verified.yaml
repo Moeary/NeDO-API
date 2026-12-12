@@ -1,0 +1,6 @@
+# Use with compose.yaml to pull the digests in docs/images.json.
+services:
+  cuda:
+    image: ghcr.io/moeary/nedo-api@sha256:9f19051ff81bbba2b41b6d09b434d1f1eda994e7a2de2955463e767fcc9de13d
+  ascend:
+    image: ghcr.io/moeary/nedo-api@sha256:240b8b9bcf6488699caf059830298028171b81c6c1e35b87aaf7e748ace92c8d

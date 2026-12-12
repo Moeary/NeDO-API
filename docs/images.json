@@ -1,0 +1,21 @@
+{
+  "project": "Moeary/NeDO-API",
+  "verified": "2026-12-12",
+  "image_source_revision": "f74014876943dbc942b632ff27fd2b846508f889",
+  "image_build": "https://github.com/Moeary/NeDO-API/actions/runs/48930440626",
+  "cuda_install_check": "https://github.com/Moeary/NeDO-API/actions/runs/48932140886",
+  "images": [
+    {
+      "platform": "linux/arm64",
+      "backend": "ascend",
+      "ref": "ghcr.io/moeary/nedo-api@sha256:240b8b9bcf6488699caf059830298028171b81c6c1e35b87aaf7e748ace92c8d",
+      "validation": "Ascend 910C, actual Compose deployment, full HTTP, browser and Blender exercise"
+    },
+    {
+      "platform": "linux/amd64",
+      "backend": "cuda",
+      "ref": "ghcr.io/moeary/nedo-api@sha256:9f19051ff81bbba2b41b6d09b434d1f1eda994e7a2de2955463e767fcc9de13d",
+      "validation": "Anonymous pull, unprivileged Pixi first install, offline restart and module imports on a CPU runner. NVIDIA inference verified separately with the source environment."
+    }
+  ]
+}

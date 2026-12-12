@@ -37,6 +37,12 @@ jobs:
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done
           docker compose --profile cuda --profile ascend config --quiet
+          for backend in cuda ascend; do
+            image=$(COMPOSE_FILE=compose.yaml:compose.verified.yaml docker compose --profile "$backend" config --images)
+            expected=$(jq -r --arg backend "$backend" '.images[] | select(.backend == $backend) | .ref' docs/images.json)
+            test "$image" = "$expected"
+            [[ "$image" =~ @sha256:[0-9a-f]{64}$ ]]
+          done
           node - <<'NODE'
           const page = require('fs').readFileSync('web/index.html', 'utf8')
           const blocks = Array.from(page.matchAll(/<script>([\s\S]*?)<\/script>/gi))
