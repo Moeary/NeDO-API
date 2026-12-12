@@ -1,0 +1,77 @@
+name: Publish containers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'Moeary/NeDO-API' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+
+  image:
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: cuda
+            arch: amd64
+            runner: ubuntu-24.04
+          - backend: ascend
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/moeary/nedo-api
+      BACKEND: ${{ matrix.backend }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build on native hardware
+        run: |
+          set -eu
+          df -h /
+          docker build --pull --file "Dockerfile.$BACKEND" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.title=NeDO-API ($BACKEND)" \
+            --tag "$IMAGE:$BACKEND-$GITHUB_SHA" .
+      - name: Check architecture, non-root user and installed files
+        run: |
+          set -eu
+          tag="$IMAGE:$BACKEND-$GITHUB_SHA"
+          test "$(docker image inspect "$tag" -f '{{.Architecture}}')" = "$ARCH"
+          docker run --rm --network none --entrypoint bash "$tag" -ec '
+            test "$(id -u)" -ne 0
+            test -s web/index.html && test -s LICENSE
+            test -s .runtime/upstream/checkpoints/2026-12-08.pt
+            test -s THIRD_PARTY_NOTICES.md
+          '
+      - name: Sign in for this job only
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Push revision and backend tags
+        run: |
+          set -eu
+          tag="$IMAGE:$BACKEND-$GITHUB_SHA"
+          docker push "$tag"
+          docker tag "$tag" "$IMAGE:$BACKEND"
+          docker push "$IMAGE:$BACKEND"
+          docker image inspect "$tag" -f '{{index .RepoDigests 0}}' >> "$GITHUB_STEP_SUMMARY"
+      - name: Forget registry credentials
+        if: always()
+        run: docker logout ghcr.io

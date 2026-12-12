@@ -1,0 +1,87 @@
+name: nedo-api
+
+x-api: &api
+  ports:
+    - "127.0.0.1:${NEDO_PORT:-19118}:19118"
+  secrets:
+    - api_token
+  shm_size: 512m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 90s
+  healthcheck: &service-health
+    test: ["CMD", "python", "-m", "scripts.health"]
+    interval: 30s
+    start_period: 90s
+    timeout: 10s
+    retries: 3
+
+x-env: &api-env
+  API_TOKEN_FILE: /run/secrets/api_token
+  NEDO_PUBLIC_ORIGIN: "${NEDO_PUBLIC_ORIGIN:-}"
+
+services:
+  cuda:
+    <<: *api
+    profiles: [cuda]
+    image: ghcr.io/moeary/nedo-api:cuda
+    platform: linux/amd64
+    environment: *api-env
+    healthcheck:
+      <<: *service-health
+      start_period: 30m
+    volumes:
+      - nedo-cuda-env:/opt/nedo/.pixi
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${CUDA_DEVICE_ID:-0}"]
+              capabilities: [gpu]
+
+  ascend:
+    <<: *api
+    profiles: [ascend]
+    image: ghcr.io/moeary/nedo-api:ascend
+    platform: linux/arm64
+    environment:
+      <<: *api-env
+      CANN_ROOT: "${CANN_ROOT:-/usr/local/Ascend/cann-9.2.1}"
+      NEDO_NPU_GRAPH: "${NEDO_NPU_GRAPH:-1}"
+    group_add: ["${ASCEND_DEVICE_GID:-65534}"]
+    devices:
+      # An unset physical chip deliberately fails closed.
+      - "/dev/davinci${ASCEND_DEVICE_ID:-UNSET}:/dev/davinci${ASCEND_DEVICE_ID:-UNSET}"
+      - /dev/davinci_manager:/dev/davinci_manager
+      - /dev/devmm_svm:/dev/devmm_svm
+      - /dev/hisi_hdc:/dev/hisi_hdc
+    volumes:
+      - "${ASCEND_CANN_PATH:-nedo-cann}:/usr/local/Ascend:ro"
+      - /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro
+      - /usr/local/dcmi:/usr/local/dcmi:ro
+      - /etc/ascend_install.info:/etc/ascend_install.info:ro
+
+  cann-init:
+    profiles: [cann-init]
+    image: "${CANN_IMAGE:-quay.io/ascend/vllm-ascend:v0.32.0rc1-a3}"
+    platform: linux/arm64
+    pull_policy: never
+    network_mode: none
+    security_opt: [no-new-privileges:true]
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      CANN_ROOT: "${CANN_ROOT:-/usr/local/Ascend/cann-9.2.1}"
+    volumes:
+      - nedo-cann:/destination
+      - ./scripts/cann-init.sh:/init.sh:ro
+
+secrets:
+  api_token:
+    environment: API_TOKEN
+
+volumes:
+  nedo-cuda-env:
+    name: "${NEDO_CUDA_VOLUME:-nedo-cuda-env}"
+  nedo-cann:
+    name: "${NEDO_CANN_VOLUME:-nedo-cann}"

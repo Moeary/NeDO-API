@@ -1,0 +1,16 @@
+.pixi/
+.runtime/
+.cache/
+*.py[cod]
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+*.npz
+!examples/pinned.npz
+*.pt
+*.log
+*.pem
+*.key
+.DS_Store

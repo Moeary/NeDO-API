@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+FROM ubuntu:24.04 AS prepare
+WORKDIR /opt/nedo
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git python3
+COPY scripts/install-pixi.sh scripts/
+RUN sh scripts/install-pixi.sh
+COPY nedo_api/__init__.py nedo_api/prepare.py nedo_api/
+COPY third_party/NeDO-LICENSE third_party/portable.patch third_party/
+RUN python3 -B -m nedo_api.prepare --backend ascend
+
+FROM ubuntu:24.04
+LABEL org.opencontainers.image.source="https://github.com/Moeary/NeDO-API"
+WORKDIR /opt/nedo
+RUN test "$(uname -m)" = "aarch64" && apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates libnuma1 libgomp1 libstdc++6 gcc g++ \
+    && rm -rf /var/lib/apt/lists/* && useradd --create-home --uid 10001 --shell /bin/bash nedo
+COPY --from=prepare /usr/local/bin/pixi /usr/local/bin/pixi
+COPY pixi.toml pixi.lock ./
+# Install the environment directly at its final prefix. Keep wheel caches out of image layers.
+RUN PIXI_CACHE_DIR=/tmp/pixi-cache pixi install --locked && rm -rf /tmp/pixi-cache /root/.cache
+ENV PATH="/opt/nedo/.pixi/envs/default/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TORCH_DEVICE_BACKEND_AUTOLOAD=0 \
+    OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 HOME=/home/nedo \
+    NEDO_HOST=0.0.0.0 NEDO_PORT=19118 NEDO_BACKEND=ascend
+ENV CANN_ROOT=/usr/local/Ascend/cann-9.2.1 ASCEND_WORK_PATH=/home/nedo ASCEND_PROCESS_LOG_PATH=/home/nedo/ascend
+COPY --from=prepare /opt/nedo/.runtime/upstream/ .runtime/upstream/
+COPY nedo_api/*.py nedo_api/
+COPY nedo_api/ascend/*.py nedo_api/ascend/
+COPY nedo_api/worker/*.py nedo_api/worker/
+COPY scripts/smoke.py scripts/entrypoint.sh scripts/health.py scripts/
+COPY examples/make_pinned.py examples/pinned.npz examples/
+COPY third_party/NeDO-LICENSE third_party/portable.patch third_party/
+COPY web/index.html web/index.html
+COPY tests/test*.py tests/
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+USER nedo
+RUN python -m nedo_api.prepare --backend ascend && python -m unittest discover -v -s tests
+EXPOSE 19118
+ENTRYPOINT ["/bin/bash", "scripts/entrypoint.sh"]

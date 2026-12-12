@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "measured_on": "2026-12-12",
+  "service": "NeDO-API",
+  "protocol": 1,
+  "upstream_revision": "50b39c715a5ccbe2599a58eaea6a425e58de780c",
+  "checkpoint": "2026-12-08.pt",
+  "sha256": "5df65e05d5b5f9247aa3b35abc78bd22505d395375afcaa14f8263476f85762a",
+  "public_sample": "examples/pinned.npz",
+  "reproduction": "python -m scripts.compare examples/pinned.npz --self-test --half --repeat 2",
+  "sample_scope": "The built-in synthetic 100-vertex demo differs from the pinned regression fixture. The long and long2x synthetic regression inputs are identified by SHA-256 below. Baseline outputs are separate.",
+  "additional_inputs": {
+    "project": "https://huggingface.co/Moear/NeDO-Ascend",
+    "long_input.npz": "a775dc96e20f0b3f7a69142706a1189373b6580f71adeb2abd6b275c8302cd01",
+    "long2x_input.npz": "d39986a8040885ccb947279245c784e4b3c9d1f325855a461b616323c945629f"
+  },
+  "backends": {
+    "ascend": {
+      "host": "Linux ARM64",
+      "accelerator": "Ascend 910",
+      "torch": "2.12.0+cpu",
+      "torch_npu": "2.12.0.post3",
+      "warp": "1.18.0",
+      "cann": "9.2.1",
+      "physics": "CPU Warp",
+      "network": "NPU FP32 graph"
+    },
+    "cuda": {
+      "host": "Windows x86-64",
+      "accelerator": "GeForce RTX 4070 Laptop",
+      "torch": "2.14.1+cu126",
+      "triton_windows": "3.9.0.post30",
+      "warp": "1.20.0",
+      "physics": "CUDA Warp",
+      "network": "default CUDA graph"
+    }
+  },
+  "http_smoke": {
+    "verified_on": [
+      "ascend",
+      "cuda"
+    ],
+    "checks": [
+      "positions_shape",
+      "finite_positions",
+      "fixed_pins",
+      "visible_motion",
+      "content_length",
+      "release_then_404"
+    ],
+    "cases": [
+      {
+        "request": "POST /v1/jobs",
+        "half_frames": true,
+        "positions_shape": [
+          4,
+          100,
+          3
+        ],
+        "midpoints_shape": [
+          3,
+          100,
+          3
+        ],
+        "network_calls": 192
+      },
+      {
+        "request": "POST /v1/simulate?iterations=4",
+        "half_frames": false,
+        "positions_shape": [
+          4,
+          100,
+          3
+        ],
+        "network_calls": 96
+      }
+    ]
+  },
+  "ascend_regression": {
+    "reference": "Previous Ascend FP32 service, same inputs and settings",
+    "timing_scope": "One local Unix socket HTTP run. Wall time from POST through result loading, 100 ms polling, before DELETE. Includes first-use initialization for the first case.",
+    "cases": [
+      {
+        "id": "pinned",
+        "positions_shape": [
+          4,
+          100,
+          3
+        ],
+        "midpoints_shape": [
+          3,
+          100,
+          3
+        ],
+        "network_calls": 192,
+        "elapsed_seconds": 0.768,
+        "max_abs_mm": 0,
+        "all_coordinate_arrays_equal": true
+      },
+      {
+        "id": "sphere",
+        "positions_shape": [
+          4,
+          100,
+          3
+        ],
+        "midpoints_shape": [
+          3,
+          100,
+          3
+        ],
+        "network_calls": 168,
+        "elapsed_seconds": 0.207,
+        "max_abs_mm": 0,
+        "all_coordinate_arrays_equal": true
+      },
+      {
+        "id": "long",
+        "positions_shape": [
+          48,
+          625,
+          3
+        ],
+        "midpoints_shape": null,
+        "network_calls": 2800,
+        "elapsed_seconds": 4.338,
+        "max_abs_mm": 0,
+        "all_coordinate_arrays_equal": true
+      },
+      {
+        "id": "long2x",
+        "positions_shape": [
+          48,
+          625,
+          3
+        ],
+        "midpoints_shape": null,
+        "network_calls": 5600,
+        "elapsed_seconds": 7.356,
+        "max_abs_mm": 0,
+        "all_coordinate_arrays_equal": true
+      },
+      {
+        "id": "pinned_after_switch",
+        "positions_shape": [
+          4,
+          100,
+          3
+        ],
+        "midpoints_shape": [
+          3,
+          100,
+          3
+        ],
+        "network_calls": 192,
+        "elapsed_seconds": 0.307,
+        "max_abs_mm": 0,
+        "all_coordinate_arrays_equal": true
+      }
+    ],
+    "cancellation": {
+      "case": "long",
+      "frame": 2,
+      "network_calls_at_delete": 63,
+      "next_case": "sphere",
+      "next_case_success": true
+    }
+  },
+  "cuda_repeatability": {
+    "reference": "Original default CUDA worker with reproducible mode disabled",
+    "runs_per_implementation": 4,
+    "unit": "millimetres",
+    "array": "positions",
+    "method": "Use all 6 unordered pairs within each implementation and all 16 cross-implementation pairs. Coordinate RMSE uses every XYZ scalar of every frame. Round to six decimals.",
+    "cases": [
+      {
+        "id": "pinned",
+        "within_references": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.04529,
+          "median_pair_max_abs_mm": 0.245892,
+          "max_abs_mm": 0.286356
+        },
+        "within_service": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.019685,
+          "median_pair_max_abs_mm": 0.110954,
+          "max_abs_mm": 0.149965
+        },
+        "service_vs_references": {
+          "pairs": 16,
+          "coordinate_rmse_mm": 0.045754,
+          "median_pair_max_abs_mm": 0.211194,
+          "max_abs_mm": 0.31966
+        }
+      },
+      {
+        "id": "sphere",
+        "within_references": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.109275,
+          "median_pair_max_abs_mm": 1.05159,
+          "max_abs_mm": 1.882911
+        },
+        "within_service": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.07618,
+          "median_pair_max_abs_mm": 0.83147,
+          "max_abs_mm": 1.66294
+        },
+        "service_vs_references": {
+          "pairs": 16,
+          "coordinate_rmse_mm": 0.096736,
+          "median_pair_max_abs_mm": 0.883929,
+          "max_abs_mm": 2.038374
+        }
+      },
+      {
+        "id": "long",
+        "within_references": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.133317,
+          "median_pair_max_abs_mm": 1.683384,
+          "max_abs_mm": 2.543404
+        },
+        "within_service": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.097979,
+          "median_pair_max_abs_mm": 1.542933,
+          "max_abs_mm": 1.644984
+        },
+        "service_vs_references": {
+          "pairs": 16,
+          "coordinate_rmse_mm": 0.139265,
+          "median_pair_max_abs_mm": 1.541838,
+          "max_abs_mm": 2.328604
+        }
+      },
+      {
+        "id": "long2x",
+        "within_references": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.035859,
+          "median_pair_max_abs_mm": 0.710174,
+          "max_abs_mm": 0.788316
+        },
+        "within_service": {
+          "pairs": 6,
+          "coordinate_rmse_mm": 0.044606,
+          "median_pair_max_abs_mm": 0.552207,
+          "max_abs_mm": 0.677392
+        },
+        "service_vs_references": {
+          "pairs": 16,
+          "coordinate_rmse_mm": 0.03901,
+          "median_pair_max_abs_mm": 0.508368,
+          "max_abs_mm": 0.95138
+        }
+      }
+    ]
+  },
+  "limitations": [
+    "CUDA and Ascend were compared with their own corresponding baselines. This report does not claim equality between backends.",
+    "The default CUDA worker shows run-to-run variation. Individual reference values and timings are observations, not thresholds.",
+    "These checks used native Windows CUDA and an existing local CANN container with the locked environment. The public Docker images require independent verification."
+  ]
+}

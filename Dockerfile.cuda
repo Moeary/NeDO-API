@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# Keep CUDA wheels out of every published image layer.
+FROM ubuntu:24.04 AS prepare
+WORKDIR /opt/nedo
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git python3 python3-venv
+COPY scripts/install-pixi.sh scripts/
+RUN sh scripts/install-pixi.sh
+COPY nedo_api/__init__.py nedo_api/prepare.py nedo_api/
+COPY third_party/NeDO-LICENSE third_party/portable.patch third_party/
+RUN python3 -B -m nedo_api.prepare --backend cuda
+RUN python3 -m venv /tmp/http-test && /tmp/http-test/bin/python -m pip install --no-cache-dir \
+    fastapi==0.168.0 uvicorn==0.56.0 numpy==2.5.5
+COPY nedo_api/*.py nedo_api/
+COPY nedo_api/worker/*.py nedo_api/worker/
+COPY scripts/smoke.py scripts/
+COPY examples/make_pinned.py examples/pinned.npz examples/
+COPY web/index.html web/index.html
+COPY tests/test*.py tests/
+USER 10001:10001
+RUN /tmp/http-test/bin/python -B -m unittest discover -v -s tests
+
+FROM ubuntu:24.04
+LABEL org.opencontainers.image.source="https://github.com/Moeary/NeDO-API"
+WORKDIR /opt/nedo
+RUN test "$(uname -m)" = "x86_64" && apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates libnuma1 libgomp1 libstdc++6 gcc g++ util-linux \
+    && rm -rf /var/lib/apt/lists/* && useradd --create-home --uid 10001 --shell /bin/bash nedo \
+    && install -d -m 0750 -o nedo -g nedo /opt/nedo/.pixi \
+    && install -m 0600 -o nedo -g nedo /dev/null /opt/nedo/.pixi/.volume
+COPY --from=prepare /usr/local/bin/pixi /usr/local/bin/pixi
+COPY --from=prepare /opt/nedo/.runtime/upstream/ .runtime/upstream/
+COPY pixi.toml pixi.lock ./
+ENV PATH="/opt/nedo/.pixi/envs/default/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TORCH_DEVICE_BACKEND_AUTOLOAD=0 \
+    OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 HOME=/home/nedo \
+    NEDO_HOST=0.0.0.0 NEDO_PORT=19118 NEDO_BACKEND=cuda NEDO_CUDA_BOOTSTRAP=1 \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+COPY nedo_api/*.py nedo_api/
+COPY nedo_api/worker/*.py nedo_api/worker/
+COPY scripts/smoke.py scripts/entrypoint.sh scripts/health.py scripts/ensure-cuda.sh scripts/
+COPY examples/make_pinned.py examples/pinned.npz examples/
+COPY third_party/NeDO-LICENSE third_party/portable.patch third_party/
+COPY web/index.html web/index.html
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+USER nedo
+VOLUME ["/opt/nedo/.pixi"]
+EXPOSE 19118
+ENTRYPOINT ["/bin/bash", "scripts/entrypoint.sh"]

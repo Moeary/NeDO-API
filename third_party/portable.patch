@@ -1,0 +1,146 @@
+diff --git a/nedo/__init__.py b/nedo/__init__.py
+--- a/nedo/__init__.py
++++ b/nedo/__init__.py
+@@ -1,7 +1,15 @@
++# Modified by NeDO-API for Ascend and CPU Warp. See THIRD_PARTY_NOTICES.md.
+ from .model import Material, Model, ModelBuilder, PhysicsConfig, TetMaterial, TetModelBuilder
+ from .state import BodyContact, ContactPairs, ContactPlanes, Control, History, State
+ from .nn.network import LearnedOptimizer
+-from .solver.solver import Solver
++
++
++def __getattr__(name):
++    if name == "Solver":
++        from .solver.solver import Solver
++        return Solver
++    raise AttributeError(name)
++
+ 
+ __all__ = ["ModelBuilder", "TetModelBuilder", "Material", "TetMaterial", "Model", "PhysicsConfig",
+            "History", "State", "Control", "BodyContact", "ContactPlanes", "ContactPairs",
+diff --git a/nedo/collision/__init__.py b/nedo/collision/__init__.py
+--- a/nedo/collision/__init__.py
++++ b/nedo/collision/__init__.py
+@@ -1,8 +1,19 @@
+-from .body import BodyContactQuery, triangle_closest_point
+-from .dat import DAT
+-from .hash import Detector, GridQuery, SurfaceDetector
+-from .hash_kernels import pack
+-from .joint import BodyDAT, JointBodyConfig
++# Modified by NeDO-API for Ascend and CPU Warp. See THIRD_PARTY_NOTICES.md.
++from importlib import import_module
++
++_MODULES = {
++    "BodyContactQuery": ".body", "triangle_closest_point": ".body",
++    "DAT": ".dat", "Detector": ".hash", "GridQuery": ".hash",
++    "SurfaceDetector": ".hash", "pack": ".hash_kernels",
++    "BodyDAT": ".joint", "JointBodyConfig": ".joint",
++}
++
++
++def __getattr__(name):
++    if name not in _MODULES:
++        raise AttributeError(name)
++    return getattr(import_module(_MODULES[name], __name__), name)
++
+ 
+ __all__ = ["BodyContactQuery", "triangle_closest_point", "DAT", "Detector", "GridQuery",
+            "SurfaceDetector", "pack", "BodyDAT", "JointBodyConfig"]
+diff --git a/nedo/collision/hash.py b/nedo/collision/hash.py
+--- a/nedo/collision/hash.py
++++ b/nedo/collision/hash.py
+@@ -1,18 +1,16 @@
++# Modified by NeDO-API for Ascend and CPU Warp. See THIRD_PARTY_NOTICES.md.
+ from dataclasses import dataclass, replace
+ 
+ import torch
+-import triton
+ 
+ from ..config import SolverConfig
+ from ..state import ContactPairs
+-from .hash_kernels import (
+-    grid_centers_extent,
+-    grid_keys_histogram,
+-    pack,
+-    pack_primitives,
+-    query_contacts,
+-    query_cross_edges,
+-)
++if torch.cuda.is_available():
++    import triton
++    from .hash_kernels import (
++        grid_centers_extent, grid_keys_histogram, pack,
++        pack_primitives, query_contacts, query_cross_edges,
++    )
+ 
+ _DEFAULT_ROW_CAPACITY = {"vt": 256, "ee": 512}
+ 
+@@ -121,6 +119,8 @@
+     """Spatial-hash broadphase + narrowphase contact query for VT and undirected EE pairs."""
+ 
+     def __init__(self, detector, positions, radius, epsilon, capacities, *, capture=True):
++        if not positions.is_cuda:
++            raise RuntimeError("The Triton grid needs CUDA. Supply a CPU contact detector instead.")
+         model = detector.model
+         config = detector.config
+         device = positions.device
+diff --git a/nedo/nn/__init__.py b/nedo/nn/__init__.py
+--- a/nedo/nn/__init__.py
++++ b/nedo/nn/__init__.py
+@@ -1,4 +1,11 @@
+-from .fused import FusedOptimizer
++# Modified by NeDO-API for Ascend and CPU Warp. See THIRD_PARTY_NOTICES.md.
+ from .network import LearnedOptimizer, MeshGraph
+ 
+ __all__ = ["FusedOptimizer", "LearnedOptimizer", "MeshGraph"]
++
++
++def __getattr__(name):
++    if name == "FusedOptimizer":
++        from .fused import FusedOptimizer
++        return FusedOptimizer
++    raise AttributeError(name)
+diff --git a/nedo/solver/solver.py b/nedo/solver/solver.py
+--- a/nedo/solver/solver.py
++++ b/nedo/solver/solver.py
+@@ -1,3 +1,4 @@
++# Modified by NeDO-API for Ascend and CPU Warp. See THIRD_PARTY_NOTICES.md.
+ from dataclasses import dataclass
+ import math
+ 
+@@ -7,7 +8,6 @@
+ from ..collision import BodyContactQuery, DAT, Detector, SurfaceDetector
+ from ..config import SolverConfig
+ from ..energy import Energy, StitchEnergy, TetEnergy, scalar_terms
+-from ..nn.fused import FusedOptimizer
+ from ..nn.network import MeshGraph
+ from ..state import ContactPairs, ContactSnapshot, Control, History, State
+ from ..warp_utils import KernelLauncher, warp_stream
+@@ -128,6 +128,9 @@
+         return projected
+ 
+     def inference_network(self):
++        if self.model.rest.device.type != "cuda":
++            return self.network
++        from ..nn.fused import FusedOptimizer
+         if not FusedOptimizer.supports(self.network):
+             return self.network
+         version = (id(self.network), tuple(p._version for p in self.network.parameters()))
+diff --git a/nedo/warp_utils.py b/nedo/warp_utils.py
+--- a/nedo/warp_utils.py
++++ b/nedo/warp_utils.py
+@@ -1,3 +1,4 @@
++# Modified by NeDO-API for Ascend and CPU Warp. See THIRD_PARTY_NOTICES.md.
+ from functools import lru_cache
+ 
+ import torch
+@@ -68,6 +69,9 @@
+ 
+     def launch(self, kernel, count, inputs, *, device=None):
+         dev = _arg_device(inputs[0]) if device is None else device
++        if wp.get_device(dev).is_cpu:
++            wp.launch(kernel, count, inputs=[_to_warp_arg(x) for x in inputs], device=dev)
++            return
+         stream = wp.get_stream(dev)
+         key = (kernel, stream)
+         cached = self.commands.get(key)

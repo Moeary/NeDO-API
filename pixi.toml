@@ -1,0 +1,57 @@
+[workspace]
+name = "nedo-api"
+version = "1.0.0"
+channels = ["conda-forge"]
+platforms = [
+    "win-64",
+    { name = "cuda-x64", platform = "linux-64", glibc = "2.34" },
+    { name = "ascend-arm64", platform = "linux-aarch64", glibc = "2.34" },
+]
+
+[dependencies]
+python = "3.12.*"
+
+[pypi-dependencies]
+fastapi = "==0.168.0"
+anyio = ">=4,<5"
+uvicorn = "==0.56.0"
+scipy = "==1.18.1"
+
+[target.win-64.pypi-dependencies]
+torch = { url = "https://download-r2.pytorch.org/whl/cu126/torch-2.14.1%2Bcu126-cp312-cp312-win_amd64.whl#sha256=97e3bc87ea74367518b740d912a7f5259c25a3c8115bf5916abee1d53ff115a4" }
+triton-windows = "==3.9.0.post30"
+numpy = "==2.5.5"
+pyyaml = "==6.0.4"
+warp-lang = "==1.20.0"
+trimesh = "==5.2.4"
+
+[target.linux-64.pypi-dependencies]
+torch = { url = "https://download-r2.pytorch.org/whl/cu126/torch-2.14.1%2Bcu126-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=75727245346d8f92224a860bf40c56bd681edcfa0456d01d7dfcb0bf6f0cf86c" }
+numpy = "==2.5.5"
+pyyaml = "==6.0.4"
+warp-lang = "==1.20.0"
+trimesh = "==5.2.4"
+
+[target.linux-aarch64.pypi-dependencies]
+torch = { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.12.0%2Bcpu-cp312-cp312-manylinux_2_28_aarch64.whl#sha256=ce2ddb880b0813fcc91a737f08fdd973a8115a74c64ccb34e9c09a7964b4d448" }
+torch-npu = "==2.12.0.post3"
+numpy = "==2.4.6"
+pyyaml = "==6.0.3"
+warp-lang = "==1.18.0"
+trimesh = "==5.1.1"
+psutil = ">=6"
+decorator = ">=5"
+attrs = ">=23"
+packaging = ">=23"
+
+[activation.env]
+TORCH_DEVICE_BACKEND_AUTOLOAD = "0"
+PYTHONDONTWRITEBYTECODE = "1"
+OMP_NUM_THREADS = "2"
+OPENBLAS_NUM_THREADS = "1"
+
+[tasks]
+prepare = "python -m nedo_api.prepare"
+serve = "python -m nedo_api"
+test = "python -m unittest discover -v -s tests"
+smoke = "python -m scripts.smoke"
